@@ -140,12 +140,12 @@ fn decode_maker_code(raw: &[u8]) -> &'static str
     }
 }
 
-fn validate_checksum(raw_header: &Vec<u8>) -> i32
+fn validate_checksum(raw_header: &Vec<u8>) -> i16
 {
-    let mut check: i32 = 0;
+    let mut check: i16 = 0;
 
-    for i in &raw_header[0xA0..0xBD] {
-        check = (check - i32::from(*i) - 1) & 0xFF;
+    for i in &raw_header[0x0A0..=0xBC] {
+        check = check - i16::from(*i);
     }
     return (check - 0x19) & 0xFF;
 }
@@ -193,7 +193,7 @@ fn display_header(header_data: Header, filename: &String, raw_header: &Vec<u8>) 
     let is_reserved_area_valid = sum_bytes_value(header_data.reserved_area) == 0;
 
     let check = validate_checksum(raw_header);
-    let is_checksum_valid = i32::from(header_data.checksum) == check;
+    let is_checksum_valid = i16::from(header_data.checksum) == check;
 
     let is_end_reserved_valid = sum_bytes_value(header_data.reserved_area_end) == 0;
 
