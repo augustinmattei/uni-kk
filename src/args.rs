@@ -4,9 +4,7 @@ use clap::{Parser, Subcommand};
 pub enum SubSubCommand {
     /// Display cartridge header information
     #[command(about, long_about = "Display cartridge header information")]
-    Dump {
-        gba_files: String
-    },
+    Dump { gba_files: String },
 
     /// Header generation
     #[command(about, long_about = "Header generation")]
@@ -21,8 +19,8 @@ pub enum SubSubCommand {
 
         /// internal cartridge name (default: filename)
         #[arg(short, long, default_missing_value = "filename")]
-        name: Option<String>
-    }
+        name: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -31,15 +29,13 @@ pub enum SubCommand {
     Hdr {
         #[command(subcommand)]
         sub_command: Option<SubSubCommand>,
-    }
+    },
 }
-
-
 
 #[derive(Parser)]
 #[command(version, about, long_about = "Cartridge SDK CLI entry")]
 pub struct Args {
     /// Command to execute
     #[command(subcommand)]
-    pub(crate) command: Option<SubCommand>
+    pub(crate) command: Option<SubCommand>,
 }

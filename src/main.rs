@@ -1,13 +1,10 @@
 mod args;
-mod dispatcher;
 mod cli;
+mod dispatcher;
 
-use clap::{Parser};
+use clap::Parser;
 
-use crate::{
-    args::{Args},
-    dispatcher::handle_args,
-};
+use crate::{args::Args, dispatcher::handle_args};
 
 fn main() {
     let args = &Args::parse();
