@@ -167,54 +167,64 @@ const NINTENDO_LOGO: [u8; 156] =   [0x24, 0xff, 0xae, 0x51, 0x69, 0x9a, 0xa2, 0x
                                     0x87, 0xf0, 0x3c, 0xaf, 0xd6, 0x25, 0xe4, 0x8b, 0x38, 0x0a, //
                                     0xac, 0x72, 0x21, 0xd4, 0xf8, 0x07 ];
 
+//unoptimized and unclear for easier conversions
+struct Entrypoint {
+    raw: [u8; 4],
+    adress: u32,
+    long: bool,
+    opcode: u8,
+    cond: u8,
+}
 
-struct Header<'a> {
-    entry_point: &'a[u8],
-    logo: &'a[u8],
-    title: &'a[u8],
-    game_code: &'a[u8],
-    maker_code: &'a[u8],
+struct Header {
+    entrypoint: Entrypoint,
+    logo: [u8; 156],
+    title: [u8; 12],
+    game_code: [u8; 4],
+    maker_code: [u8; 2],
     fixed_value: u8,
     main_unit_code: u8,
     device_type: u8,
-    reserved_area: &'a[u8],
+    reserved_area: [u8; 7],
     software_version: u8,
     checksum: u8,
-    reserved_area_end: &'a[u8]
+    reserved_area_end: [u8; 2]
 }
 
 fn display_header(header_data: Header, filename: &String, raw_header: &Vec<u8>) -> Result<()>
 {
     println!("{}:", filename);
 
-    let is_entrypoint_valid = header_data.entry_point[1] == 0xb;
+    let _ = header_data.entrypoint.cond;
+
+    let is_entrypoint_valid = header_data.entrypoint.opcode == 0b101;
     let is_logo_valid = header_data.logo == NINTENDO_LOGO;
     let is_fixed_value_valid = header_data.fixed_value == 0x96;
-    let is_reserved_area_valid = sum_bytes_value(header_data.reserved_area) == 0;
+    let is_reserved_area_valid = sum_bytes_value(&header_data.reserved_area) == 0;
 
     let check = validate_checksum(raw_header);
     let is_checksum_valid = i16::from(header_data.checksum) == check;
 
-    let is_end_reserved_valid = sum_bytes_value(header_data.reserved_area_end) == 0;
+    let is_end_reserved_valid = sum_bytes_value(&header_data.reserved_area_end) == 0;
 
     println!("Entrypoint:");
     println!("  valid: {}", if is_entrypoint_valid {"valid"} else {"invalid"});
-    println!("  raw: 0x{:x}{:x}{:x}", header_data.entry_point[0], header_data.entry_point[1], header_data.entry_point[2]);
-    println!("  opcode: {:x} {:x}", header_data.entry_point[1], sum_bytes_value(&header_data.entry_point[2..4]));
+    println!("  raw: 0x{:02x}{:02x}{:02x}{:02x}", header_data.entrypoint.raw[3], header_data.entrypoint.raw[2], header_data.entrypoint.raw[1], header_data.entrypoint.raw[0]);
+    println!("  opcode: {} 0x{:x}", if header_data.entrypoint.long {"b1"} else {"b"}, header_data.entrypoint.adress);
 
     println!("Nintendo logo:");
     println!("  status: {}", if is_logo_valid {"valid"} else {"invalid"});
 
-    println!("Game title: {:?}", str::from_utf8(header_data.title));
+    println!("Game title: {:?}", str::from_utf8(&header_data.title));
 
     println!("Game code:");
-    println!("  code: {:?}", str::from_utf8(header_data.game_code));
+    println!("  code: {:?}", str::from_utf8(&header_data.game_code));
     println!("  type: {}", decode_unique_gcode(header_data.game_code[0]));
     println!("  language: {}", decode_language(header_data.game_code[3]));
 
     println!("Maker code:");
-    println!("  id: {:?}", str::from_utf8(header_data.maker_code));
-    println!("  developer: {}", decode_maker_code(header_data.maker_code));
+    println!("  id: {:?}", str::from_utf8(&header_data.maker_code));
+    println!("  developer: {}", decode_maker_code(&header_data.maker_code));
 
     println!("Fixed value: {} ({:x}h)", if is_fixed_value_valid {"valid"} else {"invalid"}, header_data.fixed_value);
 
@@ -243,20 +253,24 @@ fn display_header(header_data: Header, filename: &String, raw_header: &Vec<u8>) 
     return Ok(());
 }
 
-fn slice_file_content(file_content: &Vec<u8>) -> Result<Header<'_>, Error>
+fn slice_file_content(file_content: &Vec<u8>) -> Result<Header, Error>
 {
-    let rom_header = Header { entry_point: &file_content[0..4],
-                                    logo: &file_content[4..160],
-                                    title: &file_content[160..172],
-                                    game_code: &file_content[172..176],
-                                    maker_code: &file_content[176..178],
+    let rom_header = Header { entrypoint: Entrypoint { raw: (file_content[0..4].try_into().unwrap()),
+                                                               adress: ((((u32::from(file_content[2]) << 16) | (u32::from(file_content[1]) << 8) | u32::from(file_content[0])) << 2) + 8),
+                                                               long: ((file_content[3] & 0b0000001) == 1),
+                                                               opcode: ((file_content[3] & 0b00001110) >> 1),
+                                                               cond: (file_content[3] & 0b11110000) >> 4 },
+                                    logo: file_content[4..160].try_into().unwrap(),
+                                    title: file_content[160..172].try_into().unwrap(),
+                                    game_code: file_content[172..176].try_into().unwrap(),
+                                    maker_code: file_content[176..178].try_into().unwrap(),
                                     fixed_value: file_content[178],
                                     main_unit_code: file_content[179],
                                     device_type: file_content[180],
-                                    reserved_area: &file_content[181..188],
+                                    reserved_area: file_content[181..188].try_into().unwrap(),
                                     software_version: file_content[188],
                                     checksum: file_content[189],
-                                    reserved_area_end: &file_content[190..192]};
+                                    reserved_area_end: file_content[190..192].try_into().unwrap()};
 
     return Ok(rom_header);
 }
